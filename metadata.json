@@ -1,0 +1,5 @@
+{
+  "name": "ClearVoice AI",
+  "description": "Video and audio speech enhancement application that removes background noise, electrical hum, fan/AC disturbance, and room rumble while strictly preserving the speaker's natural voice.",
+  "requestFramePermissions": []
+}

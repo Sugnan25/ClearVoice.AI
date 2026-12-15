@@ -1,0 +1,7 @@
+# ClearVoice AI uses Python 3.10+ standard library only — no third-party
+# pip packages are required to run the web server, DSP pipeline, or ZIP export.
+#
+# Optional: install sherpa-onnx locally to run the GTCRN ONNX neural denoiser
+# directly in Python instead of falling back to pure-Python MMSE-LSA DSP
+# (or the bundled scripts/gtcrn_worker.mjs helper in Node environments).
+# sherpa-onnx>=1.10.0

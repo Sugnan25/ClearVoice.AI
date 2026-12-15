@@ -1,0 +1,32 @@
+{
+  "name": "clearvoice-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python3 app.py",
+    "build": "python3 -m compileall -q app.py clearvoice",
+    "start": "python3 app.py",
+    "lint": "python3 -m compileall -q app.py clearvoice"
+  },
+  "dependencies": {
+    "@echogarden/rnnoise-wasm": "^0.2.0",
+    "@eslint/js": "^10.0.1",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@shiguredo/rnnoise-wasm": "^2025.1.5",
+    "@types/ejs": "^3.1.5",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "ejs": "^7.0.2",
+    "eslint": "^10.16.0",
+    "express": "^5.3.0",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "multer": "^2.5.0",
+    "sherpa-onnx-node": "^2.0.4",
+    "tsx": "^4.23.15",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

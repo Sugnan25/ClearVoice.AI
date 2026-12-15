@@ -1,0 +1,272 @@
+<div class="page-header">
+  <div>
+    <h1>Clean Speech, Real Voice Preserved</h1>
+    <p class="subtitle">Remove background noise, electrical hum, fan/AC disturbance, and room rumble — no synthetic voice cloning.</p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="/download-app-folder" class="btn btn-secondary btn-sm">Download Offline App (.zip)</a>
+  </div>
+</div>
+
+{{active_section_html}}
+
+<section class="card">
+  <form id="upload-form" method="post" action="/" enctype="multipart/form-data" data-max-bytes="{{max_upload_bytes}}">
+    <label class="dropzone" id="dropzone" for="video_file">
+      <input type="file" id="video_file" name="video_file" accept="{{accept_attr}}" required />
+      <div class="dropzone-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+        </svg>
+      </div>
+      <div style="font-weight:700; font-size:1.05rem;">Drop a video or audio recording here, or tap to choose</div>
+      <div class="subtitle" style="font-size:0.86rem;">
+        Video: MP4, MOV, MKV, WebM, AVI, 3GP • Audio: MP3, WAV, M4A, AAC, FLAC, OGG, OPUS • Up to {{max_upload_label}}
+      </div>
+      <div id="selected-file-pill" class="file-meta-pill hidden"></div>
+    </label>
+
+    <div id="client-file-error" class="alert alert-error hidden" style="margin-top:12px;" role="alert"></div>
+
+    <div class="slider-box">
+      <div class="slider-header">
+        <label for="aggressiveness-slider" style="font-weight:700;">Suppression Strength</label>
+        <span id="preset-badge" class="badge badge-accent">Balanced (Recommended) — 88%</span>
+      </div>
+      <input type="range" id="aggressiveness-slider" name="aggressiveness" class="agg-slider" min="0.60" max="0.96" step="0.02" value="0.88" />
+      <div class="preset-chips" role="group" aria-label="Preset strengths">
+        {{preset_chips_html}}
+      </div>
+      <p id="preset-description" class="subtitle" style="font-size:0.88rem; margin-top:10px;">
+        Removes hum, rumble, hiss and fan noise while keeping the speaker natural.
+      </p>
+    </div>
+
+    <div id="upload-progress-wrap" class="hidden" style="margin-top:18px;">
+      <div style="display:flex; justify-content:space-between; font-size:0.88rem; margin-bottom:6px;">
+        <span id="upload-progress-label">Uploading recording…</span>
+        <span id="upload-progress-pct">0%</span>
+      </div>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="upload-progressbar">
+        <div class="progress-fill" id="upload-progress-fill" style="width:0%;"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:18px; display:flex; flex-direction:column; gap:10px;">
+      <button type="submit" id="submit-enhance-btn" class="btn btn-primary btn-block">
+        Enhance Recording Now
+      </button>
+    </div>
+  </form>
+</section>
+
+{{recent_section_html}}
+
+<script id="video-extensions-data" type="application/json">{{video_extensions_json}}</script>
+<script id="audio-extensions-data" type="application/json">{{audio_extensions_json}}</script>
+<script id="presets-data" type="application/json">{{presets_json}}</script>
+<script>
+  (function () {
+    const videoExts = JSON.parse(document.getElementById('video-extensions-data').textContent || '[]');
+    const audioExts = JSON.parse(document.getElementById('audio-extensions-data').textContent || '[]');
+    const presets = JSON.parse(document.getElementById('presets-data').textContent || '[]');
+    const allExts = new Set([...videoExts, ...audioExts]);
+
+    const form = document.getElementById('upload-form');
+    const maxBytes = Number(form.dataset.maxBytes || 2147483648);
+    const fileInput = document.getElementById('video_file');
+    const dropzone = document.getElementById('dropzone');
+    const filePill = document.getElementById('selected-file-pill');
+    const fileError = document.getElementById('client-file-error');
+    const submitBtn = document.getElementById('submit-enhance-btn');
+
+    const slider = document.getElementById('aggressiveness-slider');
+    const presetBadge = document.getElementById('preset-badge');
+    const presetDesc = document.getElementById('preset-description');
+    const chips = document.querySelectorAll('.preset-chip');
+
+    function updatePresetUi(val) {
+      let closest = presets[0];
+      let best = Infinity;
+      for (const p of presets) {
+        const diff = Math.abs(p.value - val);
+        if (diff < best) { best = diff; closest = p; }
+      }
+      if (closest) {
+        presetBadge.textContent = closest.name + ' — ' + Math.round(val * 100) + '%';
+        presetDesc.textContent = closest.description;
+      }
+      chips.forEach((chip) => {
+        const cv = Number(chip.dataset.presetVal);
+        chip.classList.toggle('active', Math.abs(cv - val) < 0.03);
+      });
+    }
+
+    slider.addEventListener('input', () => updatePresetUi(Number(slider.value)));
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const v = Number(chip.dataset.presetVal);
+        slider.value = v.toFixed(2);
+        updatePresetUi(v);
+      });
+    });
+
+    function formatSize(bytes) {
+      if (!bytes) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), u.length - 1);
+      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
+    }
+
+    function validateSelectedFile(file) {
+      fileError.classList.add('hidden');
+      fileError.textContent = '';
+      if (!file) { filePill.classList.add('hidden'); return false; }
+      const dotIdx = file.name.lastIndexOf('.');
+      const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : '';
+      const isVideo = videoExts.includes(ext);
+      const isAudio = audioExts.includes(ext);
+
+      filePill.textContent = file.name + ' (' + formatSize(file.size) + ')';
+      filePill.classList.remove('hidden');
+
+      if (!allExts.has(ext) && !file.type.startsWith('video/') && !file.type.startsWith('audio/')) {
+        fileError.textContent = 'Unsupported file "' + file.name + '". Please choose a standard video or audio format.';
+        fileError.classList.remove('hidden');
+        return false;
+      }
+      if (file.size > maxBytes) {
+        fileError.textContent = '"' + file.name + '" is ' + formatSize(file.size) + ', which exceeds the ' + formatSize(maxBytes) + ' limit.';
+        fileError.classList.remove('hidden');
+        return false;
+      }
+      submitBtn.textContent = isAudio ? 'Enhance Audio Now' : isVideo ? 'Enhance Video Now' : 'Enhance Recording Now';
+      return true;
+    }
+
+    fileInput.addEventListener('change', () => validateSelectedFile(fileInput.files[0]));
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        validateSelectedFile(fileInput.files[0]);
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = fileInput.files && fileInput.files[0];
+      if (!validateSelectedFile(file)) return;
+
+      const wrap = document.getElementById('upload-progress-wrap');
+      const fill = document.getElementById('upload-progress-fill');
+      const pctEl = document.getElementById('upload-progress-pct');
+      const lblEl = document.getElementById('upload-progress-label');
+      const barEl = document.getElementById('upload-progressbar');
+
+      wrap.classList.remove('hidden');
+      submitBtn.disabled = true;
+
+      const updateProgress = (loaded, total) => {
+        const pct = Math.min(100, Math.round((loaded / Math.max(1, total)) * 100));
+        fill.style.width = pct + '%';
+        pctEl.textContent = pct + '%';
+        barEl.setAttribute('aria-valuenow', String(pct));
+        lblEl.textContent = pct >= 100
+          ? 'Upload complete — processing on the server…'
+          : 'Uploading (' + formatSize(loaded) + ' / ' + formatSize(total) + ')…';
+      };
+
+      const CHUNK_THRESHOLD = 16 * 1024 * 1024;
+      const CHUNK_SIZE = 8 * 1024 * 1024;
+
+      if (file.size > CHUNK_THRESHOLD) {
+        try {
+          lblEl.textContent = 'Initializing large upload…';
+          const initRes = await fetch('/api/upload/init', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              filename: file.name,
+              mimeType: file.type,
+              size: file.size,
+              aggressiveness: slider.value,
+            }),
+          });
+          const initData = await initRes.json().catch(() => ({}));
+          if (!initRes.ok || !initData.upload_id) throw new Error(initData.error || 'Could not initialize upload.');
+
+          let offset = 0;
+          while (offset < file.size) {
+            const end = Math.min(file.size, offset + CHUNK_SIZE);
+            const slice = file.slice(offset, end);
+            const chunkRes = await fetch('/api/upload/chunk?upload_id=' + encodeURIComponent(initData.upload_id), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json' },
+              body: slice,
+            });
+            const chunkData = await chunkRes.json().catch(() => ({}));
+            if (!chunkRes.ok) throw new Error(chunkData.error || ('Chunk upload failed (HTTP ' + chunkRes.status + ').'));
+            offset = end;
+            updateProgress(offset, file.size);
+          }
+
+          const completeRes = await fetch('/api/upload/complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ upload_id: initData.upload_id, aggressiveness: slider.value }),
+          });
+          const completeData = await completeRes.json().catch(() => ({}));
+          if (!completeRes.ok || !completeData.redirect_url) throw new Error(completeData.error || 'Could not finalize upload.');
+          window.location.href = completeData.redirect_url;
+          return;
+        } catch (err) {
+          fileError.textContent = err instanceof Error ? err.message : 'Upload failed.';
+          fileError.classList.remove('hidden');
+          submitBtn.disabled = false;
+          return;
+        }
+      }
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/', true);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+      xhr.upload.addEventListener('progress', (evt) => {
+        if (evt.lengthComputable) updateProgress(evt.loaded, evt.total);
+      });
+
+      xhr.addEventListener('load', () => {
+        try {
+          const data = JSON.parse(xhr.responseText || '{}');
+          if (xhr.status >= 200 && xhr.status < 300 && data.redirect_url) {
+            window.location.href = data.redirect_url;
+            return;
+          }
+          fileError.textContent = data.error || ('Upload failed (HTTP ' + xhr.status + ').');
+          fileError.classList.remove('hidden');
+        } catch {
+          fileError.textContent = xhr.status === 413
+            ? 'File exceeded single-request proxy limit. Please retry.'
+            : 'Unexpected server response during upload (HTTP ' + xhr.status + ').';
+          fileError.classList.remove('hidden');
+        }
+        submitBtn.disabled = false;
+      });
+
+      xhr.addEventListener('error', () => {
+        fileError.textContent = 'Network error during upload. If offline, use Offline Studio.';
+        fileError.classList.remove('hidden');
+        submitBtn.disabled = false;
+      });
+
+      xhr.send(new FormData(form));
+    });
+  })();
+</script>

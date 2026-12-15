@@ -1,0 +1,54 @@
+<div class="page-header">
+  <div>
+    <h1>My Recordings</h1>
+    <p class="subtitle">Finished recordings with measured noise reduction, downloads, search, and bulk management.</p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="/" class="btn btn-primary btn-sm">+ New Recording</a>
+    {{delete_all_html}}
+  </div>
+</div>
+
+{{active_section_html}}
+
+<section class="card">
+  <form method="get" action="/library/" class="filter-bar">
+    <input type="search" name="q" class="input" placeholder="Search recordings by name or preset…" value="{{filter_q}}" aria-label="Search recordings" />
+    <select name="kind" class="select" aria-label="Filter by media type">
+      <option value="all" {{sel_kind_all}}>All Media</option>
+      <option value="video" {{sel_kind_video}}>Video Only</option>
+      <option value="audio" {{sel_kind_audio}}>Audio Only</option>
+    </select>
+    <select name="status" class="select" aria-label="Filter by status">
+      <option value="COMPLETED" {{sel_status_completed}}>Finished Only</option>
+      <option value="all" {{sel_status_all}}>All Statuses</option>
+      <option value="STOPPED" {{sel_status_stopped}}>Stopped</option>
+      <option value="FAILED" {{sel_status_failed}}>Failed</option>
+    </select>
+    <select name="sort" class="select" aria-label="Sort recordings">
+      <option value="newest" {{sel_sort_newest}}>Newest First</option>
+      <option value="oldest" {{sel_sort_oldest}}>Oldest First</option>
+      <option value="noise" {{sel_sort_noise}}>Most Noise Removed</option>
+      <option value="size" {{sel_sort_size}}>Largest File</option>
+    </select>
+    <button type="submit" class="btn btn-secondary">Apply</button>
+  </form>
+</section>
+
+{{list_html}}
+
+<script>
+  (function () {
+    const boxes = document.querySelectorAll('.bulk-checkbox');
+    const bar = document.getElementById('bulk-bar');
+    const countEl = document.getElementById('bulk-count');
+    function syncBulk() {
+      const checked = Array.from(boxes).filter((b) => b.checked).length;
+      if (bar && countEl) {
+        bar.classList.toggle('hidden', checked === 0);
+        countEl.textContent = checked + ' selected';
+      }
+    }
+    boxes.forEach((b) => b.addEventListener('change', syncBulk));
+  })();
+</script>
